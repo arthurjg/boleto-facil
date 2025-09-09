@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">BoletoFacil</string>
+    <string name="title">Boleto Fácil</string>
+    <string name="openFileButton">Procurar</string>
+</resources>
