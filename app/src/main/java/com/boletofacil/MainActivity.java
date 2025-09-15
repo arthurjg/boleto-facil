@@ -8,20 +8,27 @@ import android.view.View;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.activity.EdgeToEdge;
-import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
+import com.boletofacil.leitor.LeitorService;
+import com.itextpdf.text.pdf.PdfReader;
+import com.itextpdf.text.pdf.parser.PdfTextExtractor;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Objects;
 
 public class MainActivity extends Activity {
 
+    private LeitorService leitorService;
     private static final int PICK_PDF_FILE = 2;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+        leitorService = new LeitorService();
     }
 
     @Override
@@ -29,26 +36,34 @@ public class MainActivity extends Activity {
                                  Intent resultData) {
         if (requestCode == PICK_PDF_FILE
                 && resultCode == Activity.RESULT_OK) {
-            // The result data contains a URI for the document or directory that
-            // the user selected.
+
             Uri uri = null;
             if (resultData != null) {
                 uri = resultData.getData();
 
-                TextView resultTextView =
-                        (TextView) findViewById(R.id.resultTextView);
+                getContentResolver().takePersistableUriPermission(
+                        uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
 
-                resultTextView.setText("Código de barras: 123456 78454 97564 54564");
+                try {
+                    List<String> fileContent = readTextFrom(uri);
 
-                // Perform operations on the document using its URI.
-                mostrarMensagem("file read");
+                    String codigoLido = leitorService.getCodigoBarras(fileContent);
 
+                    TextView resultTextView =
+                            (TextView) findViewById(R.id.resultTextView);
+
+                    resultTextView.setText(codigoLido);
+
+                    showMessage("arquivo lido com sucesso.");
+                } catch (IOException e) {
+                    showMessage("Erro ao ler arquivo/boleto");
+                }
 
             }
         }
     }
 
-    private void mostrarMensagem(String msg){
+    private void showMessage(String msg){
         Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
     }
 
@@ -63,4 +78,23 @@ public class MainActivity extends Activity {
 
         startActivityForResult(intent, PICK_PDF_FILE);
     }
+
+    private List<String> readTextFrom(Uri uri) throws IOException {
+
+        try (InputStream inputStream = getContentResolver().openInputStream(uri)) {
+            PdfReader reader = new PdfReader(Objects.requireNonNull(inputStream));
+
+            List<String> fileContentLines = new ArrayList<>();
+
+            for (int i = 1; i <= reader.getNumberOfPages(); i++) {
+
+                String textoPagina = PdfTextExtractor.getTextFromPage(reader, i);
+                String[] textoLinhas = textoPagina.split("\n");
+                fileContentLines.addAll(Arrays.asList(textoLinhas));
+
+            }
+            return fileContentLines;
+        }
+    }
+
 }
